@@ -1,0 +1,1 @@
+// Only put the Supabase project URL and publishable/anon key here. Never place service-role or secret keys in this file.\nwindow.ADMIN_CONFIG = {\n  url: "https://YOUR_PROJECT_REF.supabase.co",\n  publishableKey: "YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY",\n  functionName: "admin-api"\n};\n

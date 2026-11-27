@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مدیریت اشتراک حسابداری</title>
+<style>
+:root{--bg:#0b1220;--panel:#111c2f;--line:#24334c;--text:#eaf1ff;--muted:#91a3bd;--accent:#4f8cff;--green:#24c78b;--red:#f16b75}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1220,#101b30);color:var(--text);font-family:Tahoma,Arial,sans-serif}
+.wrap{max-width:1100px;margin:auto;padding:20px}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 10px 35px #0002}
+h1,h2{margin:0 0 15px}h1{font-size:23px}h2{font-size:18px}.muted{color:var(--muted);font-size:13px}
+input,button{font:inherit;border-radius:10px;padding:12px;border:1px solid var(--line);background:#0b1425;color:var(--text);width:100%;margin:5px 0}
+button{background:var(--accent);border:0;font-weight:bold;cursor:pointer}button.secondary{background:#263751}button.danger{background:#a94350}button.good{background:#167956}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{width:auto;flex:1}
+.hidden{display:none!important}.status{padding:10px;border-radius:10px;background:#0b1425;margin:10px 0;white-space:pre-wrap}
+table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:right;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:#a9bdd9}
+.tablewrap{overflow:auto}.pill{display:inline-block;padding:5px 8px;border-radius:99px;background:#243751;font-size:12px}.active{background:#135c45}.expired{background:#69323a}.actions{display:flex;gap:5px;flex-wrap:wrap}.actions button{font-size:12px;padding:8px}
+</style>
+</head>
+<body><div class="wrap">
+<header class="card"><h1>پنل مدیریت اشتراک حسابداری</h1><div class="muted">مدیریت مشتری‌ها، حساب‌ها و دوره اشتراک</div></header>
+<section id="login" class="card"><h2>ورود مدیر</h2><div class="grid"><input id="email" type="email" placeholder="ایمیل مدیر"><input id="password" type="password" placeholder="رمز عبور"></div><button id="loginBtn">ورود</button><div id="loginMsg" class="status"></div></section>
+<section id="app" class="hidden">
+<div class="card"><div class="row"><button id="refresh" class="secondary">به‌روزرسانی فهرست</button><button id="logout" class="danger">خروج</button></div><div id="msg" class="status"></div></div>
+<div class="card"><h2>ساخت مشتری جدید</h2><div class="grid">
+<input id="company" placeholder="نام شرکت / مشتری">
+<input id="newEmail" type="email" placeholder="ایمیل ورود مشتری">
+<input id="newPass" type="password" placeholder="رمز مشتری (حداقل ۸ کاراکتر)">
+<label>شروع اشتراک<input id="start" type="date"></label><label>پایان اشتراک<input id="end" type="date"></label>
+</div><button id="create">ایجاد مشتری و اشتراک</button></div>
+<div class="card"><h2>مشتری‌ها و اشتراک‌ها</h2><div class="tablewrap"><table><thead><tr><th>نام مشتری</th><th>وضعیت/دوره</th><th>شناسه شرکت</th><th>عملیات</th></tr></thead><tbody id="clients"></tbody></table></div></div>
+</section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./config.js"></script>
+<script>
+const cfg=window.ADMIN_CONFIG||{};
+const sb=(cfg.url&&cfg.publishableKey)?supabase.createClient(cfg.url,cfg.publishableKey):null;
+const $=id=>document.getElementById(id);
+function showMsg(text,where='msg'){ $(where).textContent=text||'';}
+function today(){return new Date().toISOString().slice(0,10)}
+$('start').value=today(); const d=new Date();d.setDate(d.getDate()+30);$('end').value=d.toISOString().slice(0,10);
+function toggleApp(on){ $('login').classList.toggle('hidden',on);$('app').classList.toggle('hidden',!on);}
+async function callApi(payload){const {data,error}=await sb.functions.invoke(cfg.functionName||'admin-api',{body:payload});if(error)throw error;if(data?.error)throw Error(data.error);return data;}
+async function checkSession(){if(!sb){showMsg('ابتدا URL و کلید Publishable را در config.js وارد کنید.','loginMsg');return;}const {data}=await sb.auth.getSession();if(data.session){toggleApp(true);loadClients();}else toggleApp(false);}
+$('loginBtn').onclick=async()=>{try{const {error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)throw error;toggleApp(true);loadClients();showMsg('ورود انجام شد.');}catch(e){showMsg(e.message,'loginMsg');}};
+$('logout').onclick=async()=>{await sb.auth.signOut();toggleApp(false);};
+$('refresh').onclick=loadClients;
+$('create').onclick=async()=>{try{showMsg('در حال ساخت مشتری...');const result=await callApi({action:'create_client',company_name:$('company').value,email:$('newEmail').value,password:$('newPass').value,starts_at:$('start').value,ends_at:$('end').value});showMsg('مشتری ساخته شد: '+result.customer.email);$('company').value='';$('newEmail').value='';$('newPass').value='';await loadClients();}catch(e){showMsg('خطا: '+e.message);}};
+async function loadClients(){try{showMsg('در حال دریافت فهرست...');const data=await callApi({action:'list_clients'});const arr=data.clients||[];$('clients').innerHTML='';for(const t of arr){const subs=t.te_subscriptions||[];const latest=subs.sort((a,b)=>(b.ends_at||'').localeCompare(a.ends_at||''))[0];const tr=document.createElement('tr');const td1=document.createElement('td');td1.textContent=t.name||'';const td2=document.createElement('td');td2.innerHTML=latest?`<span class="pill ${latest.status==='active'?'active':'expired'}">${latest.status}</span><br>${latest.starts_at||''} تا ${latest.ends_at||''}`:'بدون اشتراک';const td3=document.createElement('td');td3.textContent=t.id;const td4=document.createElement('td');td4.className='actions';if(latest){for(const [op,label,cls] of [['suspend','تعلیق','danger'],['activate','فعال‌سازی','good']]){const b=document.createElement('button');b.className=cls;b.textContent=label;b.onclick=async()=>{try{await callApi({action:'subscription_action',tenant_id:t.id,operation:op});await loadClients();}catch(e){showMsg(e.message)}};td4.appendChild(b);}const renew=document.createElement('button');renew.className='secondary';renew.textContent='تمدید';renew.onclick=async()=>{const s=prompt('تاریخ شروع تمدید (YYYY-MM-DD)',today());if(!s)return;const e=prompt('تاریخ پایان تمدید (YYYY-MM-DD)');if(!e)return;try{await callApi({action:'subscription_action',tenant_id:t.id,operation:'renew',starts_at:s,ends_at:e});await loadClients();}catch(err){showMsg(err.message)}};td4.appendChild(renew);}tr.append(td1,td2,td3,td4);$('clients').appendChild(tr);}showMsg(`فهرست دریافت شد. تعداد مشتری: ${arr.length}`);}catch(e){showMsg('خطا در دریافت فهرست: '+e.message);}}
+checkSession();
+</script></body></html>
