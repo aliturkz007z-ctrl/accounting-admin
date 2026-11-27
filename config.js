@@ -1,5 +1,5 @@
 window.ADMIN_CONFIG = {
   url: "https://dvrspnchkoeabgidevkv.supabase.co",
-  publishableKey: "YOUR_SUPABASE_PUBLISHABLE_KEY",
+  publishableKey: "sb_publishable_fnFSF2VfjfINm8uQDaMV0A_oNK61u3D",
   functionName: "admin-api"
 };
